@@ -1,0 +1,37 @@
+name: Verify vault
+
+on: push
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Install pinned Foundry and Solidity
+        shell: bash
+        run: |
+          set -euo pipefail
+          tools="$RUNNER_TEMP/stream-vault-tools"
+          mkdir -p "$tools"
+          curl --fail --silent --show-error --location --retry 3 \
+            'https://github.com/foundry-rs/foundry/releases/download/v1.10.1/foundry_v1.10.1_linux_amd64.tar.gz' \
+            -o "$tools/foundry.tar.gz"
+          echo "577ba5548f74748c7e75bd324a98084b8812b1a34001b5c9527c832975ad06bc  $tools/foundry.tar.gz" | sha256sum --check
+          tar -xzf "$tools/foundry.tar.gz" -C "$tools" forge
+          curl --fail --silent --show-error --location --retry 3 \
+            'https://binaries.soliditylang.org/linux-amd64/solc-linux-amd64-v0.8.30+commit.73712a01' \
+            -o "$tools/solc"
+          echo "f3e987dc6ecebd4bd350c48edcbc320b46cf9e3109bd3fc3d88f1acaf4c428f7  $tools/solc" | sha256sum --check
+          chmod +x "$tools/solc"
+          rm -- "$tools/foundry.tar.gz"
+          echo "$tools" >> "$GITHUB_PATH"
+      - name: Run offline tests and reject the accounting mutation
+        shell: bash
+        run: bash scripts/verify.sh
