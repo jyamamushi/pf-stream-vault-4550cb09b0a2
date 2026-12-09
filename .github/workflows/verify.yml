@@ -34,4 +34,12 @@ jobs:
           echo "$tools" >> "$GITHUB_PATH"
       - name: Run offline tests and reject the accounting mutation
         shell: bash
-        run: bash scripts/verify.sh
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/stream-vault-verify.log"
+          bash scripts/verify.sh | tee "$log"
+          {
+            printf '### Clean-checkout verification\n\n```text\n'
+            grep -E '^Clean checkout: |^\[PASS\] testFuzz_|^ StreamVaultInvariantTest invariants \(runs:|^Ran .* tests passed, 0 failed|^\[FAIL: (escrow balance mismatch|aggregate debt disagrees with model)\]|^MUTATION REJECTED: |^Original checkout unchanged\.$' "$log"
+            printf '```\n'
+          } >> "$GITHUB_STEP_SUMMARY"
